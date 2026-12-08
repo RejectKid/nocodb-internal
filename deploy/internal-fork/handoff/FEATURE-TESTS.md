@@ -14,6 +14,18 @@ NocoDB Business feature. Record actual results instead of assuming parity.
    be shown. Community configuration links still use Community authorization.
 5. If the admin page is absent, check the image tag before changing permissions.
 
+### Confirm invitation-only signup
+
+1. As the first administrator, open **Internal administration → General Settings**.
+2. Turn on **Allow signup only using invite url** and reload to verify the setting was saved.
+3. In a signed-out browser, confirm that the sign-in page no longer offers open signup.
+4. Invite a disposable user from **Instance users and invitations**. Use the
+   invitation link to finish registration for the invited email address.
+
+The setting applies to new signups. Existing accounts retain their current access.
+Deployments keep their saved setting during an upgrade. For a fresh install,
+create the first administrator and then turn this on to require invitations.
+
 ## 2. Create/import documents in the UI
 
 1. Use the base's create menu -> Internal documents, or open
