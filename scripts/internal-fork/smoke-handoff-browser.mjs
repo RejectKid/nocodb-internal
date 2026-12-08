@@ -41,21 +41,25 @@ export async function smokeHandoffBrowser(origin, fixture, evidenceDirectory) {
       await page.screenshot({ path: path.join(evidenceDirectory, 'invite-only-signup.png'), timeout: 10000 });
     }
 
-    const signup = `${origin}/api/v1/auth/user/signup`;
+    // Keep registration cookies separate from the administrator's browser session.
+    const post = (route, data, headers) => fetch(`${origin}${route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(30000),
+    });
+    const signup = '/api/v1/auth/user/signup';
     const password = `Trial!${randomUUID()}9`;
     const email = 'handoff-invitee@example.test';
-    const registration = await page.request.post(signup, { data: { email, password, ignore_subscribe: true } });
-    assert.equal(registration.status(), 400);
+    const registration = await post(signup, { email, password, ignore_subscribe: true });
+    assert.equal(registration.status, 400);
     assert.match(await registration.text(), /Not allowed to signup/);
-    const invite = await page.request.post(`${origin}/api/v1/users`, {
-      headers: { 'xc-auth': fixture.token },
-      data: { email, roles: 'org-level-viewer' },
-    });
-    assert.equal(invite.status(), 200);
+    const invite = await post('/api/v1/users', { email, roles: 'org-level-viewer' }, { 'xc-auth': fixture.token });
+    assert.equal(invite.status, 200);
     const { invite_token: token } = await invite.json();
     assert.ok(token, 'The disposable stack should provide the invitation link when email is unavailable');
-    const accepted = await page.request.post(signup, { data: { email, password, token, ignore_subscribe: true } });
-    assert.ok(accepted.ok(), `Invited registration returned ${accepted.status()}`);
+    const accepted = await post(signup, { email, password, token, ignore_subscribe: true });
+    assert.ok(accepted.ok, `Invited registration returned ${accepted.status}`);
     assert.ok((await accepted.json()).token, 'Invited signup should create a session');
     console.log('PASS: invite-only signup saved through Internal administration, blocks public registration, and accepts invitations');
 
