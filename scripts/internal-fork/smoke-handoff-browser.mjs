@@ -25,7 +25,9 @@ export async function smokeHandoffBrowser(origin, fixture, evidenceDirectory) {
       body: JSON.stringify({ is_new_user: false }),
     });
     assert.equal(response.status, 200);
-    await page.goto(`${origin}/nc/internal/admin`);
+    const adminPage = await page.goto(`${origin}/internal/admin`);
+    assert.equal(adminPage?.status(), 200);
+    await expect(page.getByRole('heading', { name: 'Internal administration' })).toBeVisible();
     await page.getByTestId('internal-admin-page').getByRole('button', { name: 'General Settings' }).click();
     const inviteOnly = page.getByRole('checkbox', { name: 'Allow signup only using invite url' });
     await expect(inviteOnly).toBeEnabled();
