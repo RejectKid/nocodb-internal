@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { OrgUserRoles, extractRolesObj } from 'nocodb-sdk'
 import {
   fetchInternalAdminCollection,
   fetchInternalAdminOverview,
@@ -10,6 +11,8 @@ import {
 definePageMeta({ hideHeader: true, requiresAuth: true })
 
 const { api } = useApi({ useGlobalInstance: true })
+const { user } = useGlobal()
+const isSuperAdmin = computed(() => Boolean(extractRolesObj(user.value?.roles ?? {})?.[OrgUserRoles.SUPER_ADMIN]))
 const overview = ref<InternalAdminOverview>()
 const users = ref<any[]>([])
 const workspaces = ref<any[]>([])
@@ -113,7 +116,7 @@ onMounted(load)
         <p v-for="event in userDetails.recentSecurityEvents" :key="event.id">{{ event.occurred_at }} — {{ event.action }}</p>
       </section>
 
-      <div class="mb-5 flex gap-2 border-b-1 border-nc-border-gray-medium">
+      <div class="mb-5 flex flex-wrap gap-2 border-b-1 border-nc-border-gray-medium">
         <button
           v-for="tab in ['overview', 'users', 'workspaces', 'bases']"
           :key="tab"
@@ -123,9 +126,19 @@ onMounted(load)
         >
           {{ tab }}
         </button>
+        <button
+          v-if="isSuperAdmin"
+          class="px-3 py-2"
+          :class="activeTab === 'settings' ? 'border-b-2 border-nc-content-brand text-nc-content-brand' : 'text-nc-content-gray-muted'"
+          @click="activeTab = 'settings'"
+        >
+          General Settings
+        </button>
       </div>
 
-      <template v-if="activeTab === 'overview' && overview">
+      <AccountSignupSettings v-if="activeTab === 'settings' && isSuperAdmin" />
+
+      <template v-else-if="activeTab === 'overview' && overview">
         <div class="grid gap-4 sm:grid-cols-3">
           <div
             v-for="(value, label) in overview.counts"

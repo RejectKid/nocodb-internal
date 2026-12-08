@@ -31,6 +31,8 @@ export async function smokeHandoff(origin) {
   for (const key of ['internalAdmin', 'teams', 'basePermissions', 'documentPermissions', 'cellColoring']) assert.equal(capabilities.features[key], true);
   await api('/api/internal/v1/admin/overview', admin.token);
   await api('/api/internal/v1/admin/overview', member.token, 'GET', undefined, 403);
+  await api('/api/v1/app-settings', member.token, 'GET', undefined, 403);
+  await api('/api/v1/app-settings', member.token, 'POST', { invite_only_signup: true }, 403);
   const base = await api('/api/v2/meta/bases', admin.token, 'POST', { title: 'Handoff smoke' });
   const w = base.fk_workspace_id;
   await api(`/api/internal/v1/workspaces/${w}/members`, admin.token, 'POST', { email: memberEmail, roles: 'workspace-level-viewer' });

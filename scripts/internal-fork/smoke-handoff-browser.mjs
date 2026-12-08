@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -24,6 +25,40 @@ export async function smokeHandoffBrowser(origin, fixture, evidenceDirectory) {
       body: JSON.stringify({ is_new_user: false }),
     });
     assert.equal(response.status, 200);
+    await page.goto(`${origin}/nc/internal/admin`);
+    await page.getByTestId('internal-admin-page').getByRole('button', { name: 'General Settings' }).click();
+    const inviteOnly = page.getByRole('checkbox', { name: 'Allow signup only using invite url' });
+    await expect(inviteOnly).toBeEnabled();
+    const save = page.waitForResponse((result) =>
+      new URL(result.url()).pathname === '/api/v1/app-settings' && result.request().method() === 'POST',
+    );
+    await inviteOnly.check();
+    assert.equal((await save).status(), 200);
+    await page.reload();
+    await page.getByRole('button', { name: 'General Settings' }).click();
+    await expect(inviteOnly).toBeChecked();
+    if (evidenceDirectory) {
+      await page.screenshot({ path: path.join(evidenceDirectory, 'invite-only-signup.png'), timeout: 10000 });
+    }
+
+    const signup = `${origin}/api/v1/auth/user/signup`;
+    const password = `Trial!${randomUUID()}9`;
+    const email = 'handoff-invitee@example.test';
+    const registration = await page.request.post(signup, { data: { email, password, ignore_subscribe: true } });
+    assert.equal(registration.status(), 400);
+    assert.match(await registration.text(), /Not allowed to signup/);
+    const invite = await page.request.post(`${origin}/api/v1/users`, {
+      headers: { 'xc-auth': fixture.token },
+      data: { email, roles: 'org-level-viewer' },
+    });
+    assert.equal(invite.status(), 200);
+    const { invite_token: token } = await invite.json();
+    assert.ok(token, 'The disposable stack should provide the invitation link when email is unavailable');
+    const accepted = await page.request.post(signup, { data: { email, password, token, ignore_subscribe: true } });
+    assert.ok(accepted.ok(), `Invited registration returned ${accepted.status()}`);
+    assert.ok((await accepted.json()).token, 'Invited signup should create a session');
+    console.log('PASS: invite-only signup saved through Internal administration, blocks public registration, and accepts invitations');
+
     await page.goto(`${origin}/nc/${fixture.baseId}/${fixture.tableId}/${fixture.viewId}`);
     await page.getByTestId('internal-cell-colors').waitFor();
     await expect(page.getByText('Try NocoDB Cloud', { exact: true })).toHaveCount(0);
