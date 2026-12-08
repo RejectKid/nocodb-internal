@@ -31,11 +31,15 @@ export async function smokeHandoffBrowser(origin, fixture, evidenceDirectory) {
     await page.getByTestId('internal-admin-page').getByRole('button', { name: 'General Settings' }).click();
     const inviteOnly = page.getByRole('checkbox', { name: 'Allow signup only using invite url' });
     await expect(inviteOnly).toBeEnabled();
-    const save = page.waitForResponse((result) =>
-      new URL(result.url()).pathname === '/api/v1/app-settings' && result.request().method() === 'POST',
-    );
-    await inviteOnly.check();
-    assert.equal((await save).status(), 200);
+    await expect(inviteOnly).not.toBeChecked();
+    const [save] = await Promise.all([
+      page.waitForResponse((result) =>
+        new URL(result.url()).pathname === '/api/v1/app-settings' && result.request().method() === 'POST',
+      ),
+      inviteOnly.press('Space'),
+    ]);
+    assert.equal(save.status(), 200);
+    await expect(inviteOnly).toBeChecked();
     await page.reload();
     await page.getByRole('button', { name: 'General Settings' }).click();
     await expect(inviteOnly).toBeChecked();
